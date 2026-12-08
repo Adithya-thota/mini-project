@@ -11,9 +11,9 @@ function Protected({ children }) {
   const { user, loading } = useAuth(); const location = useLocation();
   if (!firebaseReady) return <AuthPage mode="setup"/>;
   if (loading) return <Loading/>;
-  return user ? children : <Navigate to="/login" replace state={{ from: location.pathname }}/>;
+  return user ? children : <Navigate to="/login" replace state={{ from: { pathname: location.pathname, search: location.search, hash: location.hash } }}/>;
 }
-function PublicOnly({ children }) { const { user } = useAuth(); return user ? <Navigate to="/dashboard" replace/> : children; }
+function PublicOnly({ children }) { const { user } = useAuth(); const location = useLocation(); return user ? <Navigate to={location.state?.from || '/dashboard'} replace/> : children; }
 export default function App() {
   return <Routes>
     <Route path="/" element={<LandingPage/>}/>

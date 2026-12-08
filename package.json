@@ -10,7 +10,7 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "test": "node --test tests/reminderLogic.test.js"
+    "test": "node --test tests/reminderLogic.test.js tests/pushNotificationClick.test.js"
   },
   "dependencies": {
     "@vercel/schedules": "^0.0.3",
