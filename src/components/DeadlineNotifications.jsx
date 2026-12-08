@@ -4,6 +4,7 @@ import { Bell, CalendarDays, Clock3, Flame } from './Icons';
 import { useAuth } from '../context/AuthContext';
 import { useTasks } from '../context/TaskContext';
 import { formatDate, getDeadlineReminders } from '../utils/tasks';
+import { formatDeadline } from '../utils/deadlines';
 
 const storageKey = (uid) => `taskmate-notifications:${uid}`;
 function readSeen(uid) {
@@ -38,7 +39,7 @@ export default function DeadlineNotifications() {
   return <div className="notification-root" ref={root}>
     <button className="icon-button notification-trigger" onClick={toggle} aria-label={unread ? `Deadlines, ${unread} unread` : 'Deadlines'} aria-expanded={open} aria-haspopup="dialog"><Bell size={18}/>{unread > 0 && <span className="notification-dot"/>}</button>
     {open && <section className="notification-popover" role="dialog" aria-label="Deadline reminders"><div className="notification-head"><div><strong>Deadline reminders</strong><small>{reminders.length ? `${reminders.length} upcoming item${reminders.length === 1 ? '' : 's'}` : 'All clear for now'}</small></div><button className="text-link" onClick={openCalendar}>Calendar</button></div>
-      {reminders.length ? <div className="notification-list">{reminders.map((item) => <button className="notification-item" key={item.id} onClick={openCalendar}><span className={`notification-icon notification-${item.type}`}>{item.type === 'overdue' ? <Flame size={16}/> : item.type === 'today' ? <Clock3 size={16}/> : <CalendarDays size={16}/>}</span><span className="notification-copy"><b>{item.title}</b><small>{item.type === 'overdue' ? 'Overdue' : item.type === 'today' ? 'Due today' : item.type === 'tomorrow' ? 'Due tomorrow' : `Due ${formatDate(item.dueDate)}`}{item.category ? ` · ${item.category}` : ''}</small></span><span className={`tag priority-${(item.priority || 'medium').toLowerCase()}`}>{item.priority || 'Medium'}</span></button>)}</div> : <div className="notification-empty"><CalendarDays size={21}/><p>No deadlines due in the next 7 days.</p></div>}
+      {reminders.length ? <div className="notification-list">{reminders.map((item) => <button className="notification-item" key={item.id} onClick={openCalendar}><span className={`notification-icon notification-${item.type}`}>{item.type === 'overdue' ? <Flame size={16}/> : item.type === 'today' ? <Clock3 size={16}/> : <CalendarDays size={16}/>}</span><span className="notification-copy"><b>{item.title}</b><small>{item.type === 'overdue' ? 'Overdue' : item.type === 'today' ? 'Due today' : item.type === 'tomorrow' ? 'Due tomorrow' : `Due ${formatDeadline(item, formatDate)}`}{item.category ? ` · ${item.category}` : ''}</small></span><span className={`tag priority-${(item.priority || 'medium').toLowerCase()}`}>{item.priority || 'Medium'}</span></button>)}</div> : <div className="notification-empty"><CalendarDays size={21}/><p>No deadlines due in the next 7 days.</p></div>}
     </section>}
   </div>;
 }

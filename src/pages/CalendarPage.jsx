@@ -5,6 +5,7 @@ import TaskStatusSelect from '../components/TaskStatusSelect';
 import { useTasks } from '../context/TaskContext';
 import { formatDate, isOverdue, localDateKey, shiftDateKey } from '../utils/tasks';
 import { getCalendarCells, shiftCalendarMonth } from '../utils/calendar';
+import { formatDeadline } from '../utils/deadlines';
 
 const filters = ['All tasks', 'Pending', 'In Progress', 'Completed', 'Overdue'];
 const weekdays = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
@@ -21,8 +22,8 @@ function deadlineGroups(tasks, today) {
   const weekEnd = shiftDateKey(today, daysUntilSunday);
   const open = tasks.filter((task) => task.status !== 'Completed' && task.dueDate).sort((a,b) => a.dueDate.localeCompare(b.dueDate));
   return [
-    { title: 'Overdue', tasks: open.filter((task) => task.dueDate < today), kind: 'overdue' },
-    { title: 'Due today', tasks: open.filter((task) => task.dueDate === today), kind: 'today' },
+    { title: 'Overdue', tasks: open.filter((task) => isOverdue(task)), kind: 'overdue' },
+    { title: 'Due today', tasks: open.filter((task) => task.dueDate === today && !isOverdue(task)), kind: 'today' },
     { title: 'Due tomorrow', tasks: open.filter((task) => task.dueDate === tomorrow), kind: 'tomorrow' },
     { title: 'Due this week', tasks: open.filter((task) => task.dueDate > tomorrow && task.dueDate <= weekEnd), kind: 'week' },
     { title: 'Upcoming', tasks: open.filter((task) => task.dueDate > weekEnd), kind: 'upcoming' },
@@ -32,7 +33,7 @@ function UpcomingGroup({ group, onOpenTask, onShowMore }) {
   return <section className={`deadline-group deadline-group-${group.kind}`}>
     <h3>{group.title}<span>{group.tasks.length}</span></h3>
     {group.tasks.length ? <div className="deadline-group-list">
-      {group.tasks.slice(0, 6).map((task) => <button type="button" className="deadline-group-task" key={task.id} onClick={() => onOpenTask(task)}><span className="deadline-group-copy"><b>{task.title}</b><small>{formatDate(task.dueDate)} · {task.priority || 'Medium'}</small></span><i className={taskStatusClass(task)}/></button>)}
+      {group.tasks.slice(0, 6).map((task) => <button type="button" className="deadline-group-task" key={task.id} onClick={() => onOpenTask(task)}><span className="deadline-group-copy"><b>{task.title}</b><small>{formatDeadline(task, formatDate)} · {task.priority || 'Medium'}</small></span><i className={taskStatusClass(task)}/></button>)}
       {group.tasks.length > 6 && <button type="button" className="deadline-group-more" onClick={() => onShowMore(group)}>+{group.tasks.length - 6} more</button>}
     </div> : <p className="deadline-group-empty">Nothing here.</p>}
   </section>;
@@ -90,14 +91,14 @@ export default function CalendarPage() {
               const extraCount = Math.max(0, dayTasks.length - visibleTasks.length);
               return <div key={key} className={`monthly-calendar-cell ${inMonth ? '' : 'outside-month'} ${key === today ? 'is-today' : ''} ${key === selectedDate ? 'is-selected' : ''}`}>
                 <button type="button" className="calendar-day-number" aria-label={`Select ${date.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}`} aria-pressed={key === selectedDate} onClick={() => selectDate(key)}>{date.getDate()}</button>
-                <div className="calendar-cell-tasks">{visibleTasks.map((task) => <button type="button" key={task.id} className={`calendar-task-chip ${taskStatusClass(task)}`} title={`${task.title} · ${task.status} · ${task.priority}`} onClick={() => openTask(task)}>{task.title}</button>)}{extraCount > 0 && <button type="button" className="calendar-more-tasks" onClick={() => selectDate(key)}>+{extraCount} more</button>}</div>
+                <div className="calendar-cell-tasks">{visibleTasks.map((task) => <button type="button" key={task.id} className={`calendar-task-chip ${taskStatusClass(task)}`} title={`${task.title} · ${formatDeadline(task, formatDate)} · ${task.status} · ${task.priority}`} onClick={() => openTask(task)}>{task.title}{task.dueTime ? ` · ${task.dueTime}` : ''}</button>)}{extraCount > 0 && <button type="button" className="calendar-more-tasks" onClick={() => selectDate(key)}>+{extraCount} more</button>}</div>
               </div>;
             })}
           </div>
           <div className="calendar-legend"><span><i className="calendar-pending"/> Pending</span><span><i className="calendar-in-progress"/> In Progress</span><span><i className="calendar-completed"/> Completed</span><span><i className="calendar-overdue"/> Overdue</span></div>
         </section>
         <section className="panel selected-date-panel"><div className="panel-header"><div><h2>{dateFromKey(selectedDate).toLocaleDateString('en', { weekday: 'long' })}, {formatDate(selectedDate)}</h2><p className="section-subtitle">Tasks scheduled for this due date.</p></div><button className="button button-secondary selected-date-add" onClick={() => setModal({ quickDueDate: selectedDate })}><Plus size={15}/> Add task</button></div>
-          {loading ? <div className="loading-line"><span/> Loading tasks for this date…</div> : selectedTasks.length ? <div className="selected-date-tasks">{selectedTasks.map((task) => <article className={`selected-date-task ${taskStatusClass(task)}`} key={task.id}><button type="button" className="selected-task-copy" onClick={() => openTask(task)}><b>{task.title}</b><span>{task.priority || 'Medium'} priority</span></button><TaskStatusSelect task={task}/><button type="button" className="selected-task-edit" onClick={() => setModal(task)}>Edit details</button></article>)}</div> : <div className="calendar-selected-empty"><CalendarDays size={22}/><p>No tasks due on this date.</p><button className="button button-primary" onClick={() => setModal({ quickDueDate: selectedDate })}><Plus size={15}/> Add a task</button></div>}
+          {loading ? <div className="loading-line"><span/> Loading tasks for this date…</div> : selectedTasks.length ? <div className="selected-date-tasks">{selectedTasks.map((task) => <article className={`selected-date-task ${taskStatusClass(task)}`} key={task.id}><button type="button" className="selected-task-copy" onClick={() => openTask(task)}><b>{task.title}</b><span>{task.priority || 'Medium'} priority · {formatDeadline(task, formatDate)}</span></button><TaskStatusSelect task={task}/><button type="button" className="selected-task-edit" onClick={() => setModal(task)}>Edit details</button></article>)}</div> : <div className="calendar-selected-empty"><CalendarDays size={22}/><p>No tasks due on this date.</p><button className="button button-primary" onClick={() => setModal({ quickDueDate: selectedDate })}><Plus size={15}/> Add a task</button></div>}
         </section>
       </div>
       <aside className="panel upcoming-deadlines-panel"><div className="panel-header"><div><h2>Upcoming deadlines</h2><p className="section-subtitle">Sorted by due date.</p></div></div>

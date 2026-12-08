@@ -65,7 +65,7 @@ Dashboard values come from `getStats(tasks)`, which counts completed, pending, i
 
 ## Web push notifications (FCM)
 
-The Profile & settings page has opt-in push controls for each browser. Push delivery reads only the signed-in user's existing `/tasks` documents (`userId`, `dueDate` as `YYYY-MM-DD`, and `status`). It sends reminders one day before, on the due date, and repeatedly for overdue tasks according to that user's settings. Completed tasks are excluded from overdue pushes. A 15-minute scheduled trigger honors the saved IANA time zone and reminder time. A Firestore transaction ledger prevents concurrent schedule runs from sending the same reminder twice. This is separate from the existing in-app reminders.
+The Profile & settings page has opt-in push controls for each browser and independent one-day, one-hour, 15-minute, and one-time overdue reminders. Tasks may store `dueTime` as `HH:mm` plus an IANA `timezone`; tasks without a due time remain date-only and never receive invented hour/minute reminders. Date-only tasks retain local-calendar day-before and overdue reminders; an existing date-only due-date reminder setting is also honored for backward compatibility. A private 10-minute Vercel schedule evaluates each task deadline in its saved time zone. A Firestore transaction ledger deduplicates reminders per task/deadline/type, rechecks task ownership and state, and retries only devices that failed delivery. This is separate from the existing in-app reminders.
 
 ### Firebase setup
 
@@ -84,11 +84,11 @@ Vercel's serverless routes verify every Firebase ID token before registering/rem
 
 ### Schedule capacity and deploy
 
-The checked-in `vercel.json` schedules one private function every 15 minutes. That is approximately 2,880 runs in a 30-day month. Vercel Schedules is currently in public beta on all plans; Vercel lists 5,000 included runs per month on Hobby, so this cadence fits within the published Hobby allowance. I could not inspect the connected Vercel account's current plan or usage from this workspace; after deployment, check the Vercel project Schedules and Usage pages to confirm the schedule is active and under the remaining monthly allowance. This avoids Vercel Hobby Cron's once-daily schedule limit.
+The checked-in `vercel.json` schedules one private function every 10 minutes (about 4,320 runs in a 30-day month). Vercel's Schedules public-beta announcement lists 5,000 monthly runs on Hobby; this cadence is within that published allowance, before usage by any other schedules. Confirm the deployed project's actual plan and remaining usage in Vercel because its account state is not available in this repository. The 10-minute interval keeps the 15-minute reminder practical while staying below that published Hobby allotment.
 
 After setting the Vercel environment variables, redeploy the project. Vercel registers the static schedule from `vercel.json`; verify `taskmate-deadline-reminders` appears in the Schedules page and inspect run history. A production web deployment must use HTTPS for service workers and notifications. For local API-route testing, use `vercel dev` with the Vercel environment values; plain `npm run dev` serves the Vite frontend only.
 
-After deployment, sign in and open Profile & settings. Click **Enable push notifications**, choose reminder time and preferences, then use **Send a test notification**. Verify the browser receives the test and that a test task uses its due date. Browser permission, FCM/VAPID configuration, service account access, published Firestore rules, and an active Vercel schedule all have to be configured for end-to-end delivery. The source code does not claim live delivery until those Firebase and Vercel steps are complete.
+After deployment, sign in and open Profile & settings. Click **Enable push notifications**, select the reminder preferences, and use **Send a test notification** to verify browser delivery. Then create a test task with a due date and time and inspect the Vercel schedule run history around its reminder windows. Browser permission, FCM/VAPID configuration, service account access, published Firestore rules, and an active Vercel schedule all have to be configured for end-to-end delivery. The source code does not claim live delivery until those Firebase and Vercel steps are complete.
 
 ## Notes for a viva
 

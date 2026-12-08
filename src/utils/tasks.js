@@ -1,3 +1,5 @@
+import { taskDeadlineEpoch } from './deadlines';
+
 export const categories = ['Assignments', 'Exams', 'Projects', 'Personal', 'Other'];
 export const priorities = ['High', 'Medium', 'Low'];
 export const statuses = ['Pending', 'In Progress', 'Completed'];
@@ -28,7 +30,7 @@ export function getDailyProductivity(tasks, date = new Date()) {
     percent: plannedTasks.length ? Math.round((completed / plannedTasks.length) * 100) : 0,
   };
 }
-export const isOverdue = (task) => task.status !== 'Completed' && task.dueDate && new Date(`${task.dueDate}T23:59:59`) < new Date();
+export const isOverdue = (task, now = Date.now()) => task.status !== 'Completed' && task.dueDate && (taskDeadlineEpoch(task, task.timezone || Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC') ?? Infinity) <= (now instanceof Date ? now.getTime() : now);
 export function getStats(tasks) {
   const completed = tasks.filter((t) => t.status === 'Completed').length;
   const pending = tasks.filter((t) => t.status === 'Pending').length;
@@ -51,7 +53,7 @@ export function getDeadlineReminders(tasks, now = new Date()) {
     if (!task.dueDate || task.status === 'Completed') return [];
     const dueDate = task.dueDate;
     let type;
-    if (dueDate < today) type = 'overdue';
+    if (isOverdue(task, now)) type = 'overdue';
     else if (dueDate === today) type = 'today';
     else if (dueDate === tomorrow) type = 'tomorrow';
     else if (dueDate <= upcomingThrough) type = 'upcoming';
@@ -63,6 +65,7 @@ export function getDeadlineReminders(tasks, now = new Date()) {
       category: task.category,
       priority: task.priority,
       dueDate,
+      dueTime: task.dueTime || '',
       type,
     }];
   }).sort((a, b) => a.dueDate.localeCompare(b.dueDate) || a.title.localeCompare(b.title));

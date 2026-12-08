@@ -20,5 +20,5 @@ export default async function handler(req, res) {
   if (!allowed) return res.status(429).json({ error: 'Wait one minute before sending another test notification.' });
   const result = await sendToDevices(devices, { title: 'TaskMate test notification', body: 'Push notifications are connected on this device.', url: `${appBaseUrl()}/profile`, tag: 'taskmate-test' });
   if (!result.sent) return res.status(502).json({ error: 'Firebase could not deliver a test notification. Check the registered browser and Web Push configuration.' });
-  return res.status(200).json({ ok: true, ...result });
+  return res.status(200).json({ ok: true, sent: result.sent, failed: result.failed, removedStaleTokens: result.removedStaleTokens });
 }

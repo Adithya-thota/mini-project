@@ -5,6 +5,7 @@ import TaskStatusSelect from '../components/TaskStatusSelect';
 import { useTasks } from '../context/TaskContext';
 import { editTask } from '../services/taskService';
 import { formatDate, isOverdue } from '../utils/tasks';
+import { formatDeadline } from '../utils/deadlines';
 
 const columns = [
   { status: 'Pending', title: 'To do', description: 'Ready when you are' },
@@ -35,7 +36,7 @@ export default function BoardPage() {
           <div className="kanban-card-top"><span className={`tag priority-${(task.priority || 'medium').toLowerCase()}`}>{task.priority || 'Medium'}</span><span className="kanban-category">{task.category}</span></div>
           <button className="kanban-title" onClick={() => setModal(task)}>{task.title}</button>
           {task.description && <p className="kanban-description">{task.description}</p>}
-          <div className="kanban-card-foot"><span className={`kanban-due ${isOverdue(task) ? 'overdue' : ''}`}>{formatDate(task.dueDate)}</span><TaskStatusSelect task={task} className="kanban-move"/></div>
+          <div className="kanban-card-foot"><span className={`kanban-due ${isOverdue(task) ? 'overdue' : ''}`}>{formatDeadline(task, formatDate)}</span><TaskStatusSelect task={task} className="kanban-move"/></div>
         </article>)}</div>
         {!columnTasks.length && <div className="kanban-empty"><Columns3 size={20}/><span>{dragging ? 'Drop a task here' : 'No tasks here yet'}</span></div>}
       </section>;

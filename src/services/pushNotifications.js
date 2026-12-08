@@ -3,14 +3,24 @@ import { app, auth, firebaseReady, requireFirebase } from '../firebase/client';
 
 export const defaultNotificationPreferences = {
   enabled: false,
-  reminderDayBefore: true,
-  reminderDueDate: true,
-  overdueEnabled: true,
-  overdueFrequency: 'daily',
-  overdueMaxDays: 7,
-  reminderTime: '09:00',
+  reminderOneDayBefore: true,
+  reminderOneHourBefore: true,
+  reminderFifteenMinutesBefore: true,
+  reminderOverdue: true,
   timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC',
 };
+
+export function normalizeNotificationPreferences(saved = {}) {
+  return {
+    ...defaultNotificationPreferences,
+    ...saved,
+    reminderOneDayBefore: saved.reminderOneDayBefore ?? saved.reminderDayBefore ?? true,
+    reminderOneHourBefore: saved.reminderOneHourBefore ?? true,
+    reminderFifteenMinutesBefore: saved.reminderFifteenMinutesBefore ?? true,
+    reminderOverdue: saved.reminderOverdue ?? saved.overdueEnabled ?? true,
+    timezone: saved.timezone || defaultNotificationPreferences.timezone,
+  };
+}
 
 export async function pushSupport() {
   if (!firebaseReady || typeof window === 'undefined' || !('Notification' in window) || !('serviceWorker' in navigator)) return false;

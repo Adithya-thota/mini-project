@@ -1,11 +1,10 @@
 import { useEffect, useState } from 'react';
 import { doc, getDoc, writeBatch } from 'firebase/firestore';
-import { Bell, CheckCircle2, Clock3 } from './Icons';
+import { Bell, CheckCircle2 } from './Icons';
 import { useAuth } from '../context/AuthContext';
 import { db } from '../firebase/client';
-import { callPushApi, defaultNotificationPreferences, pushSupport, registerPushToken, unregisterPushToken } from '../services/pushNotifications';
+import { callPushApi, defaultNotificationPreferences, normalizeNotificationPreferences, pushSupport, registerPushToken, unregisterPushToken } from '../services/pushNotifications';
 
-const timeOptions = Array.from({ length: 96 }, (_, index) => `${String(Math.floor(index / 4)).padStart(2, '0')}:${String((index % 4) * 15).padStart(2, '0')}`);
 const preferencePath = (uid) => doc(db, 'users', uid, 'notificationPreferences', 'settings');
 async function persistPreferences(uid, values) {
   const batch = writeBatch(db);
@@ -35,7 +34,7 @@ export default function NotificationSettings() {
           callPushApi('/api/notifications/register'),
         ]);
         if (!alive) return;
-        const values = saved.exists() ? { ...defaultNotificationPreferences, ...saved.data() } : defaultNotificationPreferences;
+        const values = normalizeNotificationPreferences(saved.exists() ? saved.data() : {});
         setSupported(canPush);
         setPreferences(values);
         setDevices(deviceResult.devices || []);
@@ -132,10 +131,10 @@ export default function NotificationSettings() {
         {!deviceEnabled ? <button className="button button-primary" onClick={enable} disabled={saving || !supported}>{saving ? 'Enabling…' : 'Enable push notifications'}</button> : <><button className="button button-secondary" onClick={sendTest} disabled={saving}>{saving ? 'Sending…' : 'Send a test notification'}</button><button className="text-button push-disable" onClick={disable} disabled={saving}>{saving ? 'Saving…' : 'Disable this device'}</button></>}
       </div>
       {supported && <div className="push-preferences">
-        <label className="push-time-setting"><span><Clock3 size={15}/> Reminder time</span><select value={preferences.reminderTime} disabled={saving} onChange={(event) => updatePreference('reminderTime', event.target.value)}>{timeOptions.map((time) => <option key={time} value={time}>{time}</option>)}</select></label>
-        <label className="push-toggle"><span><b>One day before</b><small>Send a reminder the day before the due date.</small></span><input type="checkbox" checked={preferences.reminderDayBefore} disabled={saving} onChange={(event) => updatePreference('reminderDayBefore', event.target.checked)}/></label>
-        <label className="push-toggle"><span><b>On the due date</b><small>Send a reminder on the task’s due date.</small></span><input type="checkbox" checked={preferences.reminderDueDate} disabled={saving} onChange={(event) => updatePreference('reminderDueDate', event.target.checked)}/></label>
-        <div className="push-toggle"><span><b>Overdue reminders</b><small>Exclude completed tasks; stop reminders after this period.</small></span><div className="push-overdue-controls"><input aria-label="Enable overdue reminders" type="checkbox" checked={preferences.overdueEnabled} disabled={saving} onChange={(event) => updatePreference('overdueEnabled', event.target.checked)}/><select aria-label="Overdue reminder frequency" value={preferences.overdueFrequency} disabled={saving} onChange={(event) => updatePreference('overdueFrequency', event.target.value)}><option value="daily">Daily</option><option value="weekly">Weekly</option></select><select aria-label="Maximum overdue reminder period" value={preferences.overdueMaxDays} disabled={saving} onChange={(event) => updatePreference('overdueMaxDays', Number(event.target.value))}>{[3,7,14,30].map((days) => <option key={days} value={days}>{days} days</option>)}</select></div></div>
+        <label className="push-toggle"><span><b>1 day before</b><small>For timed tasks, about 24 hours before the deadline.</small></span><input type="checkbox" checked={preferences.reminderOneDayBefore} disabled={saving} onChange={(event) => updatePreference('reminderOneDayBefore', event.target.checked)}/></label>
+        <label className="push-toggle"><span><b>1 hour before</b><small>For tasks with a specific due time.</small></span><input type="checkbox" checked={preferences.reminderOneHourBefore} disabled={saving} onChange={(event) => updatePreference('reminderOneHourBefore', event.target.checked)}/></label>
+        <label className="push-toggle"><span><b>15 minutes before</b><small>For tasks with a specific due time.</small></span><input type="checkbox" checked={preferences.reminderFifteenMinutesBefore} disabled={saving} onChange={(event) => updatePreference('reminderFifteenMinutesBefore', event.target.checked)}/></label>
+        <label className="push-toggle"><span><b>When overdue</b><small>Send once after the deadline passes. Date-only tasks become overdue the next local day.</small></span><input type="checkbox" checked={preferences.reminderOverdue} disabled={saving} onChange={(event) => updatePreference('reminderOverdue', event.target.checked)}/></label>
       </div>}
       {devices.length > 0 && <div className="push-devices"><h3>Registered devices</h3>{devices.map((device) => {
         const current = device.id === localStorage.getItem('taskmate.push.deviceId');

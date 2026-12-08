@@ -10,14 +10,18 @@ service cloud.firestore {
       allow create, update: if request.auth != null
         && request.auth.uid == userId
         && preferenceId == 'settings'
-        && request.resource.data.keys().hasOnly(['enabled', 'reminderDayBefore', 'reminderDueDate', 'overdueEnabled', 'overdueFrequency', 'overdueMaxDays', 'reminderTime', 'timezone', 'updatedAt'])
+        && request.resource.data.keys().hasOnly(['enabled', 'reminderOneDayBefore', 'reminderOneHourBefore', 'reminderFifteenMinutesBefore', 'reminderOverdue', 'reminderDayBefore', 'reminderDueDate', 'overdueEnabled', 'overdueFrequency', 'overdueMaxDays', 'reminderTime', 'timezone', 'updatedAt'])
         && request.resource.data.enabled is bool
-        && request.resource.data.reminderDayBefore is bool
-        && request.resource.data.reminderDueDate is bool
-        && request.resource.data.overdueEnabled is bool
-        && request.resource.data.overdueFrequency in ['daily', 'weekly']
-        && request.resource.data.overdueMaxDays in [3, 7, 14, 30]
-        && request.resource.data.reminderTime.matches('^([01][0-9]|2[0-3]):(00|15|30|45)$')
+        && (!('reminderOneDayBefore' in request.resource.data) || request.resource.data.reminderOneDayBefore is bool)
+        && (!('reminderOneHourBefore' in request.resource.data) || request.resource.data.reminderOneHourBefore is bool)
+        && (!('reminderFifteenMinutesBefore' in request.resource.data) || request.resource.data.reminderFifteenMinutesBefore is bool)
+        && (!('reminderOverdue' in request.resource.data) || request.resource.data.reminderOverdue is bool)
+        && (!('reminderDayBefore' in request.resource.data) || request.resource.data.reminderDayBefore is bool)
+        && (!('reminderDueDate' in request.resource.data) || request.resource.data.reminderDueDate is bool)
+        && (!('overdueEnabled' in request.resource.data) || request.resource.data.overdueEnabled is bool)
+        && (!('overdueFrequency' in request.resource.data) || request.resource.data.overdueFrequency in ['daily', 'weekly'])
+        && (!('overdueMaxDays' in request.resource.data) || request.resource.data.overdueMaxDays in [3, 7, 14, 30])
+        && (!('reminderTime' in request.resource.data) || request.resource.data.reminderTime.matches('^([01][0-9]|2[0-3]):(00|15|30|45)$'))
         && request.resource.data.timezone is string
         && request.resource.data.timezone.size() <= 64;
       allow delete: if false;

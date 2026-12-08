@@ -48,6 +48,7 @@ export async function sendToDevices(devices, { title, body, url, tag }) {
   let sent = 0;
   let failed = 0;
   const stale = [];
+  const failedDeviceIds = [];
   for (let start = 0; start < devices.length; start += 500) {
     const batch = devices.slice(start, start + 500);
     const result = await adminMessaging.sendEachForMulticast({
@@ -59,9 +60,10 @@ export async function sendToDevices(devices, { title, body, url, tag }) {
     failed += result.failureCount;
     result.responses.forEach((response, index) => {
       const code = response.error?.code;
+      if (!response.success) failedDeviceIds.push(batch[index].ref.id);
       if (code === 'messaging/registration-token-not-registered' || code === 'messaging/invalid-registration-token') stale.push(batch[index].ref);
     });
   }
   await Promise.all(stale.map((ref) => ref.delete().catch(() => {})));
-  return { sent, failed, removedStaleTokens: stale.length };
+  return { sent, failed, failedDeviceIds, removedStaleTokens: stale.length };
 }
