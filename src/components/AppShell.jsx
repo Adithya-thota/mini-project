@@ -1,14 +1,17 @@
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
-import { CalendarDays, ChevronDown, Columns3, GraduationCap, LayoutDashboard, ListTodo, LogOut, Menu, Search, Target, UserRound } from './Icons';
+import { CalendarDays, ChevronDown, Columns3, GraduationCap, LayoutDashboard, ListTodo, LogOut, Menu, Search, Target, UserRound, CheckCircle2 } from './Icons';
 import { useAuth } from '../context/AuthContext';
 import { logoutUser } from '../services/authService';
 import { useState } from 'react';
 import DeadlineNotifications from './DeadlineNotifications';
 import ThemeToggle from './ThemeToggle';
+import PushRegistrationSync from './PushRegistrationSync';
+import PushForegroundListener from './PushForegroundListener';
 
 const links = [
   { label: 'Dashboard', to: '/dashboard', icon: LayoutDashboard },
   { label: 'My Tasks', to: '/tasks', icon: ListTodo },
+  { label: 'Habits', to: '/habits', icon: CheckCircle2 },
   { label: 'Kanban Board', to: '/board', icon: Columns3 },
   { label: 'Calendar', to: '/calendar', icon: CalendarDays },
   { label: 'Progress', to: '/progress', icon: Target },
@@ -17,6 +20,7 @@ const links = [
 const pageInfo = {
   '/dashboard': ['Dashboard', 'Your study tasks, progress and upcoming deadlines at a glance.'],
   '/tasks': ['My Tasks', 'Everything on your list, ready to sort and prioritize.'],
+  '/habits': ['Habits', 'Small routines, steady progress, and wins worth celebrating.'],
   '/board': ['Kanban Board', 'Move work forward one clear step at a time.'],
   '/calendar': ['Calendar', 'A clear view of the deadlines ahead.'],
   '/progress': ['Progress', 'See what you have finished and what is next.'],
@@ -37,7 +41,7 @@ export default function AppShell() {
     navigate(value ? `/tasks?search=${encodeURIComponent(value)}` : '/tasks');
   }
   const initial = (user?.displayName || user?.email || 'S')[0].toUpperCase();
-  return <div className="app-shell"><aside className={`sidebar ${open ? 'sidebar-open' : ''}`}>
+  return <div className="app-shell"><PushRegistrationSync/><PushForegroundListener/><aside className={`sidebar ${open ? 'sidebar-open' : ''}`}>
     <NavLink to="/dashboard" className="brand sidebar-brand" onClick={() => setOpen(false)}><span className="brand-mark"><GraduationCap size={20}/></span><span>TaskMate</span></NavLink>
     <span className="sidebar-subtitle">Student Productivity</span>
     <nav className="side-nav" aria-label="Main navigation">{links.map(({ label, to, icon: Icon }) => <NavLink key={to} to={to} onClick={() => setOpen(false)} className={({ isActive }) => `side-link ${isActive ? 'active' : ''}`}><Icon size={18}/><span>{label}</span></NavLink>)}</nav>

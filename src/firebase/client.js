@@ -12,6 +12,7 @@ const config = {
 };
 export const firebaseReady = Object.values(config).every((value) => value && !value.startsWith('your-'));
 const app = firebaseReady ? initializeApp(config) : null;
+export { app };
 export const auth = app ? getAuth(app) : null;
 export const db = app ? getFirestore(app) : null;
 export function requireFirebase() {

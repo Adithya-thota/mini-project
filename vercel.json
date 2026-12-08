@@ -1,4 +1,17 @@
 {
+  "functions": {
+    "api/notifications/schedule.js": {
+      "maxDuration": 60,
+      "experimentalTriggers": [{ "type": "schedule/v1beta" }]
+    }
+  },
+  "schedules": {
+    "taskmate-deadline-reminders": {
+      "schedule": "*/15 * * * *",
+      "function": "api/notifications/schedule.js",
+      "timezone": "Etc/UTC"
+    }
+  },
   "rewrites": [
     { "source": "/(.*)", "destination": "/index.html" }
   ]

@@ -5,10 +5,49 @@ service cloud.firestore {
       allow read, create, update: if request.auth != null && request.auth.uid == userId;
       allow delete: if false;
     }
+    match /users/{userId}/notificationPreferences/{preferenceId} {
+      allow read: if request.auth != null && request.auth.uid == userId;
+      allow create, update: if request.auth != null
+        && request.auth.uid == userId
+        && preferenceId == 'settings'
+        && request.resource.data.keys().hasOnly(['enabled', 'reminderDayBefore', 'reminderDueDate', 'overdueEnabled', 'overdueFrequency', 'overdueMaxDays', 'reminderTime', 'timezone', 'updatedAt'])
+        && request.resource.data.enabled is bool
+        && request.resource.data.reminderDayBefore is bool
+        && request.resource.data.reminderDueDate is bool
+        && request.resource.data.overdueEnabled is bool
+        && request.resource.data.overdueFrequency in ['daily', 'weekly']
+        && request.resource.data.overdueMaxDays in [3, 7, 14, 30]
+        && request.resource.data.reminderTime.matches('^([01][0-9]|2[0-3]):(00|15|30|45)$')
+        && request.resource.data.timezone is string
+        && request.resource.data.timezone.size() <= 64;
+      allow delete: if false;
+    }
+    match /users/{userId}/notificationDevices/{deviceId} {
+      // Device tokens are accessed only by verified Firebase Admin API requests.
+      allow read, write: if false;
+    }
     match /tasks/{taskId} {
       allow read, delete: if request.auth != null && resource.data.userId == request.auth.uid;
       allow create: if request.auth != null && request.resource.data.userId == request.auth.uid;
+      allow update: if request.auth != null
+        && resource.data.userId == request.auth.uid
+        && request.resource.data.userId == request.auth.uid
+        && (resource.data.status != 'Completed' || request.resource.data.status == 'Completed');
+    }
+    match /habits/{habitId} {
+      allow read, delete: if request.auth != null && resource.data.userId == request.auth.uid;
+      allow create: if request.auth != null && request.resource.data.userId == request.auth.uid;
       allow update: if request.auth != null && resource.data.userId == request.auth.uid && request.resource.data.userId == request.auth.uid;
+    }
+    match /habitCompletions/{completionId} {
+      allow read, delete: if request.auth != null && resource.data.userId == request.auth.uid;
+      allow create: if request.auth != null
+        && request.resource.data.userId == request.auth.uid
+        && get(/databases/$(database)/documents/habits/$(request.resource.data.habitId)).data.userId == request.auth.uid;
+      allow update: if request.auth != null
+        && resource.data.userId == request.auth.uid
+        && request.resource.data.userId == request.auth.uid
+        && get(/databases/$(database)/documents/habits/$(request.resource.data.habitId)).data.userId == request.auth.uid;
     }
   }
 }

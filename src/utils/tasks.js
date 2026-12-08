@@ -7,6 +7,15 @@ export const localDateKey = (date = new Date()) => {
   const day = String(date.getDate()).padStart(2, '0');
   return `${year}-${month}-${day}`;
 };
+export function parseDateInput(value) {
+  const match = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(value.trim());
+  if (!match) return '';
+  const [, day, month, year] = match;
+  const date = new Date(Number(year), Number(month) - 1, Number(day));
+  return date.getFullYear() === Number(year) && date.getMonth() === Number(month) - 1 && date.getDate() === Number(day)
+    ? `${year}-${month}-${day}` : '';
+}
+export const dateInputValue = (date) => date ? `${date.slice(8, 10)}/${date.slice(5, 7)}/${date.slice(0, 4)}` : '';
 export function getDailyProductivity(tasks, date = new Date()) {
   const today = localDateKey(date);
   const plannedTasks = tasks.filter((task) => (task.plannedDate || task.dueDate) === today);
@@ -27,10 +36,11 @@ export function getStats(tasks) {
   const overdue = tasks.filter(isOverdue).length;
   return { total: tasks.length, completed, pending, inProgress, overdue, percent: tasks.length ? Math.round(completed / tasks.length * 100) : 0 };
 }
-export const formatDate = (date) => date ? new Date(`${date}T12:00:00`).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }) : 'No due date';
+export const formatDate = (date) => date ? dateInputValue(date) : 'No due date';
 
-const shiftDateKey = (date, offset) => {
-  const next = new Date(date.getFullYear(), date.getMonth(), date.getDate() + offset);
+export const shiftDateKey = (date, offset) => {
+  const source = typeof date === 'string' ? (() => { const [year, month, day] = date.split('-').map(Number); return new Date(year, month - 1, day); })() : date;
+  const next = new Date(source.getFullYear(), source.getMonth(), source.getDate() + offset);
   return localDateKey(next);
 };
 export function getDeadlineReminders(tasks, now = new Date()) {
