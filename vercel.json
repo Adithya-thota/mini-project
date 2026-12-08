@@ -7,7 +7,7 @@
   },
   "schedules": {
     "taskmate-deadline-reminders": {
-      "schedule": "*/10 * * * *",
+      "schedule": "*/15 * * * *",
       "function": "api/notifications/schedule",
       "timezone": "Etc/UTC"
     }

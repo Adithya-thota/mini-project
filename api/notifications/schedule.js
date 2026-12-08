@@ -33,7 +33,7 @@ async function claimDelivery(uid, task, kind, version, fallbackTimeZone, devices
   });
 }
 
-async function deliver(uid, task, kind, devices, fallbackTimeZone) {
+async function deliver(uid, task, kind, devices, fallbackTimeZone, now = new Date()) {
   const version = deadlineVersion(task, fallbackTimeZone);
   const claimed = await claimDelivery(uid, task, kind, version, fallbackTimeZone, devices);
   if (!claimed) return false;
@@ -44,7 +44,7 @@ async function deliver(uid, task, kind, devices, fallbackTimeZone) {
     await ref.set({ state: 'cancelled', pendingDeviceIds: [], leaseUntil: null, updatedAt: new Date() }, { merge: true });
     return false;
   }
-  const [title, body] = notificationContent(kind, freshTask);
+  const [title, body] = notificationContent(kind, freshTask, now, fallbackTimeZone);
   try {
     const result = await sendToDevices(targets, {
       title, body,
@@ -100,7 +100,7 @@ async function runReminders() {
       const devices = candidates.length ? await registeredDevices(uid) : [];
       if (devices.length) {
         for (const candidate of candidates) {
-          for (const kind of candidate.kinds) if (await deliver(uid, candidate.task, kind, devices, timezone)) sent += 1;
+          for (const kind of candidate.kinds) if (await deliver(uid, candidate.task, kind, devices, timezone, now)) sent += 1;
         }
       }
       return { scanned: taskSnapshot.size, sent: 0 };

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { deadlineVersion, deliveryId, deliveryOutcome, canClaimDelivery, eligibleReminderKinds, pendingDeviceIds, reminderPreferences, taskMatchesDelivery } from '../api/_lib/reminderLogic.js';
+import { deadlineVersion, deliveryId, deliveryOutcome, canClaimDelivery, eligibleReminderKinds, notificationContent, pendingDeviceIds, reminderPreferences, taskMatchesDelivery } from '../api/_lib/reminderLogic.js';
 import { localDateTimeToEpoch } from '../src/utils/deadlines.js';
 
 const enabled = {
@@ -14,14 +14,23 @@ const timedTask = (dueTime = '12:00', overrides = {}) => ({
 });
 const instant = (value) => new Date(value);
 
-test('selects the one-day reminder in its 12-minute delivery window', () => {
-  assert.deepEqual(eligibleReminderKinds(timedTask(), enabled, instant('2026-04-10T12:00:00Z')), ['one-day-before']);
-  assert.deepEqual(eligibleReminderKinds(timedTask(), enabled, instant('2026-04-10T12:12:00Z')), []);
+test('one-day reminders tolerate 15-minute cadence plus 15-minute jitter', () => {
+  assert.deepEqual(eligibleReminderKinds(timedTask(), enabled, instant('2026-04-10T11:29:00Z')), ['one-day-before']);
+  assert.deepEqual(eligibleReminderKinds(timedTask(), enabled, instant('2026-04-10T11:30:00Z')), ['one-day-before']);
+  assert.deepEqual(eligibleReminderKinds(timedTask(), enabled, instant('2026-04-10T12:00:00Z')), []);
 });
 
-test('selects one-hour and fifteen-minute reminders independently', () => {
-  assert.deepEqual(eligibleReminderKinds(timedTask(), enabled, instant('2026-04-11T11:00:00Z')), ['one-hour-before']);
-  assert.deepEqual(eligibleReminderKinds(timedTask(), enabled, instant('2026-04-11T11:45:00Z')), ['fifteen-minutes-before']);
+test('one-hour reminder delivery window accounts for Vercel jitter', () => {
+  assert.deepEqual(eligibleReminderKinds(timedTask(), enabled, instant('2026-04-11T10:29:00Z')), ['one-hour-before']);
+  assert.deepEqual(eligibleReminderKinds(timedTask(), enabled, instant('2026-04-11T10:30:00Z')), ['one-hour-before']);
+  assert.deepEqual(eligibleReminderKinds(timedTask(), enabled, instant('2026-04-11T11:00:00Z')), []);
+});
+
+test('15-minute reminders widen before the deadline without firing after it', () => {
+  assert.deepEqual(eligibleReminderKinds(timedTask(), enabled, instant('2026-04-11T11:29:00Z')), ['fifteen-minutes-before']);
+  assert.deepEqual(eligibleReminderKinds(timedTask(), enabled, instant('2026-04-11T11:15:00Z')), []);
+  assert.deepEqual(eligibleReminderKinds(timedTask(), enabled, instant('2026-04-11T11:59:00Z')), ['fifteen-minutes-before']);
+  assert.deepEqual(eligibleReminderKinds(timedTask(), enabled, instant('2026-04-11T12:00:00Z')), ['overdue']);
 });
 
 test('selects one overdue reminder after a timed deadline', () => {
@@ -47,10 +56,16 @@ test('interprets the same wall-clock deadline in each task timezone', () => {
   assert.equal(new Date(laDeadline).toISOString(), '2026-04-11T16:00:00.000Z');
 });
 
+test('pre-deadline notification copy reflects actual delivery time', () => {
+  assert.deepEqual(notificationContent('fifteen-minutes-before', timedTask(), instant('2026-04-11T11:29:00Z'), 'UTC'), [
+    '15-minute reminder · DBMS Assignment', 'DBMS Assignment is due in about 31 minutes.',
+  ]);
+});
+
 test('disabled reminder types are skipped and old explicit choices are retained', () => {
   const cases = [
-    ['reminderOneDayBefore', instant('2026-04-10T12:00:00Z')],
-    ['reminderOneHourBefore', instant('2026-04-11T11:00:00Z')],
+    ['reminderOneDayBefore', instant('2026-04-10T11:30:00Z')],
+    ['reminderOneHourBefore', instant('2026-04-11T10:30:00Z')],
     ['reminderFifteenMinutesBefore', instant('2026-04-11T11:45:00Z')],
     ['reminderOverdue', instant('2026-04-11T12:00:00Z')],
   ];

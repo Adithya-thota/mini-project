@@ -1,7 +1,12 @@
 import { createHash } from 'node:crypto';
 import { localDateKeyAt, taskDeadlineEpoch } from '../../src/utils/deadlines.js';
 
-export const REMINDER_WINDOW_MS = 12 * 60 * 1000;
+// Fifteen-minute cadence plus up to fifteen-minute Vercel dispatch jitter can
+// leave almost thirty minutes between actual invocations. The extra minute
+// avoids a boundary miss when a dispatch lands exactly at a window edge.
+export const SCHEDULE_CADENCE_MS = 15 * 60 * 1000;
+export const SCHEDULE_JITTER_MS = 15 * 60 * 1000;
+export const REMINDER_WINDOW_MS = SCHEDULE_CADENCE_MS + SCHEDULE_JITTER_MS + 60 * 1000;
 export const REMINDER_TYPES = [
   { kind: 'one-day-before', key: 'reminderOneDayBefore', label: 'one day' , leadMs: 24 * 60 * 60 * 1000 },
   { kind: 'one-hour-before', key: 'reminderOneHourBefore', label: 'one hour', leadMs: 60 * 60 * 1000 },
@@ -80,7 +85,13 @@ export function eligibleReminderKinds(task, rawPreferences, now = new Date(), fa
     if (deadline == null) return [];
     const remaining = deadline - nowMs;
     for (const type of REMINDER_TYPES.slice(0, 3)) {
-      if (preferences[type.key] && remaining <= type.leadMs && remaining > type.leadMs - REMINDER_WINDOW_MS) kinds.push(type.kind);
+      // Keep pre-deadline windows disjoint and wholly before the threshold:
+      // earlier reminders use [lead, lead + window], while the 15-minute
+      // reminder uses the final window before the deadline. This prevents a
+      // delayed scheduler run from producing a late pre-deadline alert.
+      const windowStart = type.kind === 'fifteen-minutes-before' ? 0 : type.leadMs;
+      const windowEnd = type.kind === 'fifteen-minutes-before' ? REMINDER_WINDOW_MS : type.leadMs + REMINDER_WINDOW_MS;
+      if (preferences[type.key] && remaining <= windowEnd && remaining > windowStart) kinds.push(type.kind);
     }
     if (preferences.reminderOverdue && nowMs >= deadline) kinds.push('overdue');
     return kinds;
@@ -100,8 +111,24 @@ export function eligibleReminderKinds(task, rawPreferences, now = new Date(), fa
   return kinds;
 }
 
-export function notificationContent(kind, task) {
+export function notificationContent(kind, task, now = new Date(), fallbackTimeZone = 'UTC') {
   const title = String(task.title || 'Your task').trim().slice(0, 100) || 'Your task';
+  if (['one-day-before', 'one-hour-before', 'fifteen-minutes-before'].includes(kind) && TIME_RE.test(task.dueTime || '')) {
+    const deadline = taskDeadlineEpoch(task, fallbackTimeZone);
+    const remaining = deadline == null ? 0 : Math.max(0, deadline - (now instanceof Date ? now.getTime() : Number(now)));
+    const totalMinutes = Math.ceil(remaining / 60_000);
+    const hours = Math.floor(totalMinutes / 60);
+    const minutes = totalMinutes % 60;
+    const remainingText = hours > 0
+      ? `${hours} hour${hours === 1 ? '' : 's'}${minutes ? ` ${minutes} minute${minutes === 1 ? '' : 's'}` : ''}`
+      : totalMinutes > 0 ? `${totalMinutes} minute${totalMinutes === 1 ? '' : 's'}` : 'less than a minute';
+    const typeText = {
+      'one-day-before': '1-day reminder',
+      'one-hour-before': '1-hour reminder',
+      'fifteen-minutes-before': '15-minute reminder',
+    }[kind];
+    return [`${typeText} · ${title}`, `${title} is due in about ${remainingText}.`];
+  }
   const messages = {
     'one-day-before': [`Deadline tomorrow · ${title}`, `Your ${title} is due tomorrow. Start preparing!`],
     'one-hour-before': [`Due in 1 hour · ${title}`, `Your ${title} is due in 1 hour. Make sure you finish it!`],
