@@ -1,6 +1,29 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
+    function habitOwned(habitId, userId) {
+      return exists(/databases/$(database)/documents/habits/$(habitId))
+        && get(/databases/$(database)/documents/habits/$(habitId)).data.userId == userId;
+    }
+    function todayInKolkataKey() {
+      let kolkataNow = request.time + duration.value(330, 'm');
+      let month = kolkataNow.month() < 10 ? '0' + string(kolkataNow.month()) : string(kolkataNow.month());
+      let day = kolkataNow.day() < 10 ? '0' + string(kolkataNow.day()) : string(kolkataNow.day());
+      return string(kolkataNow.year()) + '-' + month + '-' + day;
+    }
+    function validHabitCompletion(completionId, data) {
+      return data.keys().hasOnly(['userId', 'habitId', 'date', 'amount', 'completed', 'updatedAt'])
+        && data.userId == request.auth.uid
+        && data.habitId is string
+        && data.date is string
+        && data.date == todayInKolkataKey()
+        && completionId == data.habitId + '_' + data.date
+        && data.amount is int
+        && data.amount > 0
+        && data.completed is bool
+        && data.updatedAt == request.time
+        && habitOwned(data.habitId, request.auth.uid);
+    }
     match /users/{userId} {
       allow read, create, update: if request.auth != null && request.auth.uid == userId;
       allow delete: if false;
@@ -39,19 +62,26 @@ service cloud.firestore {
         && (resource.data.status != 'Completed' || request.resource.data.status == 'Completed');
     }
     match /habits/{habitId} {
-      allow read, delete: if request.auth != null && resource.data.userId == request.auth.uid;
+      allow read: if request.auth != null && resource.data.userId == request.auth.uid;
+      // Keep habit history intact; the authenticated app archives habits instead of hard deleting them.
+      allow delete: if false;
       allow create: if request.auth != null && request.resource.data.userId == request.auth.uid;
       allow update: if request.auth != null && resource.data.userId == request.auth.uid && request.resource.data.userId == request.auth.uid;
     }
     match /habitCompletions/{completionId} {
-      allow read, delete: if request.auth != null && resource.data.userId == request.auth.uid;
-      allow create: if request.auth != null
-        && request.resource.data.userId == request.auth.uid
-        && get(/databases/$(database)/documents/habits/$(request.resource.data.habitId)).data.userId == request.auth.uid;
+      allow read: if request.auth != null && resource.data.userId == request.auth.uid;
+      // Clients may uncheck only today's completion; past history can only be removed by the authenticated habit cascade API.
+      allow delete: if request.auth != null
+        && resource.data.userId == request.auth.uid
+        && resource.data.date == todayInKolkataKey()
+        && habitOwned(resource.data.habitId, request.auth.uid);
+      allow create: if request.auth != null && validHabitCompletion(completionId, request.resource.data);
       allow update: if request.auth != null
         && resource.data.userId == request.auth.uid
-        && request.resource.data.userId == request.auth.uid
-        && get(/databases/$(database)/documents/habits/$(request.resource.data.habitId)).data.userId == request.auth.uid;
+        && request.resource.data.userId == resource.data.userId
+        && request.resource.data.habitId == resource.data.habitId
+        && request.resource.data.date == resource.data.date
+        && validHabitCompletion(completionId, request.resource.data);
     }
   }
 }
